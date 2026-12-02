@@ -38,11 +38,20 @@ xcodebuild archive
 
 建议使用 GitHub Fine-grained Personal Access Token，并只授权目标私有仓库。不要使用高权限 Classic PAT，也不要把 Token 写入 YAML、源码、README 或提交记录。
 
+## 分支说明
+
+| 分支 | 用途 |
+|---|---|
+| `main` | 通用发布基线（基础 XcodeGen 构建与按版本构建号递增） |
+| `ci/pipeline` | 主力构建与分档回归流水线（支持测试分级与通道版本号） |
+| `ci/subtitle-test` | 字幕归档与文件选择器专项测试流水线 |
+| `ci/xcode26-trial` | 早期 Xcode 26 默认工具链试用分支 |
+
 ## 如何构建
 
 1. 打开本仓库的 **Actions → Build**。
 2. 点击 **Run workflow**。
-3. 选择构建器分支：`main` 或 `fix/ui-aesthetic-round2`。在 `source_ref` 中填写源仓库的分支、Tag 或 commit SHA；默认值与所选构建器分支对应。
+3. 选择构建器分支：推荐 `ci/pipeline`（默认拉取 `feat/daily-dev`），或按需选择通用基线 `main`。可在 `source_ref` 中覆盖目标分支、Tag 或 commit SHA。
 4. 等待 `Archive`、`Package IPA` 和 `Publish private artifact` 全部成功。
 
 ## 产物命名与位置

@@ -6,7 +6,7 @@ on:
       source_ref:
         description: Source revision
         required: false
-        default: fix/ui-aesthetic-round2
+        default: feat/daily-dev
         type: string
       run_tests:
         description: Run targeted regression tests before compiling
@@ -68,7 +68,7 @@ jobs:
         with:
           repository: ${{ secrets.SOURCE_REPOSITORY }}
           token: ${{ secrets.PRIVATE_REPO_READ_TOKEN }}
-          ref: ${{ inputs.source_ref || 'fix/ui-aesthetic-round2' }}
+          ref: ${{ inputs.source_ref || 'feat/daily-dev' }}
           path: source
           fetch-depth: 0
           persist-credentials: false
@@ -87,7 +87,7 @@ jobs:
           APP_NAME: ${{ secrets.SOURCE_SCHEME }}
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_WRITE_TOKEN }}
           DESTINATION_REPOSITORY: ${{ secrets.SOURCE_REPOSITORY }}
-          SOURCE_REF: ${{ inputs.source_ref || 'fix/ui-aesthetic-round2' }}
+          SOURCE_REF: ${{ inputs.source_ref || 'feat/daily-dev' }}
         run: |
           version="$(sed -nE 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"?([^" ]+)"?.*$/\1/p' project.yml | head -n 1)"
           test -n "$version"
