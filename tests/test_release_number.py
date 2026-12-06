@@ -21,6 +21,12 @@ class ReleaseNumberTests(unittest.TestCase):
     def test_new_version_starts_at_one(self):
         self.assertEqual(release_number.next_number([release("v1.0.0-10")], "1.0.1", "App"), 1)
 
+    def test_channel_suffix_versions_are_scoped_independently(self):
+        items = [release("v0.8.6-A-3"), release("v0.8.6-B-1"), release("v0.8.6-10")]
+        self.assertEqual(release_number.next_number(items, "0.8.6-A", "App"), 4)
+        self.assertEqual(release_number.next_number(items, "0.8.6-B", "App"), 2)
+        self.assertEqual(release_number.next_number(items, "0.8.6", "App"), 11)
+
     def test_legacy_numbers_continue_from_maximum(self):
         items = [release("v0.8.3-53"), release("v0.8.3-57"), release("v0.8.2-99")]
         self.assertEqual(release_number.next_number(items, "0.8.3", "App"), 58)
