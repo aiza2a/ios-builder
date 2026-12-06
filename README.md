@@ -70,7 +70,7 @@ xcodebuild archive → 打包未签名 IPA
 
 ## 如何构建与测试
 
-1. 打开本仓库的 **Actions → Build**，点击 **Run workflow**。
+1. 打开本仓库的 **Actions → CI**，点击 **Run workflow**。
 2. 填写目标配置：
    - `target`：填入对应的 GitHub Environment 名称（默认 `default`）。
    - `source_ref`：留空则使用该环境配置的 `DEFAULT_SOURCE_REF`（否则为 `main`），也可填入分支、Tag 或 commit SHA。

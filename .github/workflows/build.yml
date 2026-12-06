@@ -1,4 +1,4 @@
-name: Build
+name: CI
 run-name: "${{ inputs.target || 'default' }} · ${{ (inputs.run_tests || inputs.run_interaction_tests || inputs.run_smoke_tests) && inputs.build_artifact && 'Test & Build' || (inputs.build_artifact && 'Build' || 'Test') }}${{ inputs.source_ref && format(' · {0}', inputs.source_ref) || '' }}"
 
 on:
@@ -50,6 +50,7 @@ permissions:
 
 jobs:
   build:
+    name: "${{ (inputs.run_tests || inputs.run_interaction_tests || inputs.run_smoke_tests) && inputs.build_artifact && 'Test & Build' || (inputs.build_artifact && 'Build' || 'Test') }}"
     runs-on: macos-15
     environment: ${{ inputs.target || 'default' }}
     # Each target serializes its own release numbering; test-only runs stay parallel.
