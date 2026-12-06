@@ -24,19 +24,23 @@ xcodebuild archive → 打包未签名 IPA
 
 工作流仅支持 `workflow_dispatch`，不会因公开仓库的 Pull Request 自动执行，也不会把私有源码或 IPA 上传到本仓库。
 
-## 多仓库配置（GitHub Environments）
+## 多仓库配置
 
-在 **Settings → Environments** 中，为每个目标私有仓库创建一个环境（例如 `default`、`app-2`）。
-
-在对应 Environment 的 **Environment secrets** 中配置：
+1. 在 **Settings → Secrets and variables → Actions** 中配置通用的访问令牌（所有环境共用）：
 
 | Secret | 用途 | 最低权限 |
 |---|---|---|
-| `PRIVATE_REPO_READ_TOKEN` | 读取目标私有源仓库 | 仅授权目标仓库 `Contents: Read-only` |
-| `PRIVATE_REPO_WRITE_TOKEN` | 创建私有 Release、上传 IPA | 仅授权目标仓库 `Contents: Read and write` |
-| `SOURCE_REPOSITORY` | 私有源仓库的 `owner/repository` | 配置值，不写入公开文件 |
-| `SOURCE_PROJECT` | Xcode 工程或工作区文件名（如 `App.xcodeproj` / `App.xcworkspace`） | 配置值 |
-| `SOURCE_SCHEME` | Xcode Scheme 名称，同时用于产物前缀 | 配置值 |
+| `PRIVATE_REPO_TOKEN` | 读取私有源码、创建 Release 并上传 IPA | 授权目标私有仓库 `Contents: Read and write` |
+
+> 如需严格分离读写权限，也可分别配置 `PRIVATE_REPO_READ_TOKEN`（`Contents: Read-only`）与 `PRIVATE_REPO_WRITE_TOKEN`（`Contents: Read and write`）。
+
+2. 在 **Settings → Environments** 中，为每个目标私有仓库创建一个环境（例如 `default`、`app-2`），并在对应 **Environment secrets** 中配置：
+
+| Secret | 用途 |
+|---|---|
+| `SOURCE_REPOSITORY` | 私有源仓库的 `owner/repository` |
+| `SOURCE_PROJECT` | Xcode 工程或工作区文件名（如 `App.xcodeproj` / `App.xcworkspace`） |
+| `SOURCE_SCHEME` | Xcode Scheme 名称，同时用于产物前缀 |
 
 在对应 Environment 的 **Environment variables** 中可按需配置以下可选变量：
 
@@ -91,6 +95,6 @@ IPA:         <SOURCE_SCHEME>-v<MARKETING_VERSION>-<BUILD_NUMBER>.ipa
 ## 安全约束
 
 - 源码仓库保持 Private；本仓库不保存业务源码，也不上传公开 Artifact 存放 IPA。
-- `PRIVATE_REPO_READ_TOKEN` 与 `PRIVATE_REPO_WRITE_TOKEN` 权限分离，分别绑定在对应 Environment 下。
+- `PRIVATE_REPO_TOKEN` 遵循最小仓库授权范围（或在各 Environment 中按需拆分只读与写入令牌）。
 - 建议为本仓库 `main` 启用分支保护，所有工作流修改需经人工审核，防止工作流被篡改后滥用 Token。
 - 不要在公开日志中打印 Secret、Token 或私有仓库标识。
