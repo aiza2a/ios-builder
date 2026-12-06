@@ -13,9 +13,9 @@
         ↓
 读取对应环境中的私有源仓库与配置
         ↓
-按需安装依赖并准备 Xcode 工程（支持 XcodeGen / 已有工程）
+按需安装依赖并准备工程（支持 XcodeGen / Flutter / 已有工程）
         ↓
-按需执行测试（自定义测试命令 / ci/test.sh / 通用 xcodebuild test）
+按需执行测试（自定义测试命令 / ci/test.sh / Flutter / xcodebuild test）
         ↓
 xcodebuild archive → 打包未签名 IPA
         ↓
@@ -46,6 +46,7 @@ xcodebuild archive → 打包未签名 IPA
 
 | Variable | 默认值 | 说明 |
 |---|---|---|
+| `APP_NAME` | `SOURCE_SCHEME` | 覆盖输出 IPA 文件名与 Release 前缀（适合 Scheme 为 `Runner` 的工程） |
 | `DEFAULT_SOURCE_REF` | `main` | 触发时未填写 `source_ref` 的默认拉取分支 |
 | `XCODE_DEVELOPER_DIR` | `/Applications/Xcode_26.3.app/Contents/Developer` | 指定 Xcode 路径；不存在时自动回退 Runner 默认 Xcode |
 | `BREW_PACKAGES` | 自动检测 | 额外需要安装的 Homebrew 工具（空格分隔）；已自动检测 `project.yml`（`xcodegen`）与 `CMakeLists.txt`（`cmake`） |
@@ -60,10 +61,11 @@ xcodebuild archive → 打包未签名 IPA
 
 私有源仓库只需满足任意一种常见 iOS 工程形态即可直接接入：
 
-- **工程生成**：根目录有 `project.yml` 时自动运行 `xcodegen generate`；若存在 `ci/prepare.sh` 则优先执行；若仓库已包含 `.xcodeproj` / `.xcworkspace` 也可直接编译。
-- **版本号读取**：优先读取 `project.yml` 中的 `MARKETING_VERSION`，未提供时自动通过 `xcodebuild -showBuildSettings` 获取；支持语义化版本及通道后缀（如 `1.2.3`、`1.2.3-A`）。
+- **工程生成**：根目录有 `project.yml` 时自动运行 `xcodegen generate`；有 `pubspec.yaml` 时自动配置 Flutter 并执行 `flutter pub get` 与 iOS 工程准备（含 `pod install`）；若存在 `ci/prepare.sh` 则优先执行；若仓库已包含 `.xcodeproj` / `.xcworkspace` 也可直接编译。
+- **版本号读取**：优先读取 `project.yml` 中的 `MARKETING_VERSION` 或 `pubspec.yaml` 中的 `version`，未提供时自动通过 `xcodebuild -showBuildSettings` 获取；支持语义化版本及通道后缀（如 `1.2.3`、`1.2.3-A`）。
 - **测试接入**：
-  - 标准项目无需额外脚本，开启 `run_tests` 后会自动选取最新可用 iPhone 模拟器执行 `xcodebuild test`（支持通过 `test_filter` 传入 `-only-testing` 目标）。
+  - 标准原生项目开启 `run_tests` 后会自动选取最新可用 iPhone 模拟器执行 `xcodebuild test`（支持通过 `test_filter` 传入 `-only-testing` 目标）。
+  - Flutter 项目开启 `run_tests` 后会自动执行 `flutter analyze`（存在 `test/` 目录时同步执行 `flutter test`）。
   - 如私有项目有分级测试或特殊测试脚本，只需在私有仓中提供 `ci/test.sh`（或在该仓库对应的 Environment Variables 中设置 `CI_TEST_COMMAND`），并将测试结果写入 `$CI_ARTIFACTS_DIR` 即可。
 
 ## 如何构建与测试

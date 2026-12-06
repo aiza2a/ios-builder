@@ -124,6 +124,23 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Detect project type
+        id: detect
+        working-directory: source
+        run: |
+          if [ -f pubspec.yaml ]; then
+            echo "is_flutter=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_flutter=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Flutter
+        if: ${{ steps.detect.outputs.is_flutter == 'true' }}
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
       - name: Install build dependencies
         working-directory: source
         env:
@@ -152,22 +169,38 @@ jobs:
           xcrun swift --version
 
       - name: Prepare project
+        id: prepare
         working-directory: source
         run: |
           set -euo pipefail
           if [ -f ci/prepare.sh ]; then
             bash ci/prepare.sh > "$RUNNER_TEMP/project.log" 2>&1
+          elif [ -f pubspec.yaml ]; then
+            {
+              flutter pub get
+              flutter build ios --release --config-only --no-codesign
+              if [ -f ios/Podfile ] && [ ! -d ios/Pods ]; then
+                (cd ios && pod install)
+              fi
+            } > "$RUNNER_TEMP/project.log" 2>&1
           elif [ -f project.yml ]; then
             xcodegen generate > "$RUNNER_TEMP/project.log" 2>&1
           else
-            echo "No ci/prepare.sh or project.yml found; using repository Xcode project."
+            echo "No ci/prepare.sh, pubspec.yaml, or project.yml found; using repository Xcode project."
+          fi
+
+      - name: Show project preparation diagnostics on failure
+        if: failure() && steps.prepare.outcome == 'failure'
+        run: |
+          if [ -f "$RUNNER_TEMP/project.log" ]; then
+            tail -120 "$RUNNER_TEMP/project.log" || true
           fi
 
       - name: Prepare release metadata
         if: ${{ inputs.build_artifact }}
         working-directory: source
         env:
-          APP_NAME: ${{ secrets.SOURCE_SCHEME }}
+          APP_NAME: ${{ vars.APP_NAME || secrets.SOURCE_SCHEME }}
           SOURCE_PROJECT: ${{ secrets.SOURCE_PROJECT }}
           SOURCE_SCHEME: ${{ secrets.SOURCE_SCHEME }}
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN || secrets.PRIVATE_REPO_WRITE_TOKEN }}
@@ -178,6 +211,8 @@ jobs:
           version=""
           if [ -f project.yml ]; then
             version="$(sed -nE 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"?([^" ]+)"?.*$/\1/p' project.yml | head -n 1)"
+          elif [ -f pubspec.yaml ]; then
+            version="$(sed -nE 's/^[[:space:]]*version:[[:space:]]*"?([^"+ #]+).*$/\1/p' pubspec.yaml | head -n 1)"
           fi
           if [ -z "$version" ]; then
             version="$(xcodebuild -showBuildSettings "$PROJECT_FLAG_KEY" "$SOURCE_PROJECT" -scheme "$SOURCE_SCHEME" -configuration Release 2>/dev/null | sed -nE 's/^[[:space:]]*MARKETING_VERSION = ([^ ]+).*$/\1/p' | head -n 1)"
@@ -246,6 +281,17 @@ jobs:
             bash -c "$CI_TEST_COMMAND" > "$RUNNER_TEMP/tests.log" 2>&1
           elif [ -f ci/test.sh ]; then
             bash ci/test.sh > "$RUNNER_TEMP/tests.log" 2>&1
+          elif [ -f pubspec.yaml ]; then
+            {
+              flutter analyze
+              if [ -d test ]; then
+                if [ -n "${TEST_FILTER:-}" ]; then
+                  flutter test --plain-name "$TEST_FILTER"
+                else
+                  flutter test
+                fi
+              fi
+            } > "$RUNNER_TEMP/tests.log" 2>&1
           else
             xcrun simctl list devices available -j > "$RUNNER_TEMP/simulators.json"
             sim_udid="$(python3 - "$RUNNER_TEMP/simulators.json" <<'PY'
@@ -303,8 +349,8 @@ jobs:
         run: |
           for log in "$RUNNER_TEMP/tests.log" "$RUNNER_TEMP/smoke-tests.log"; do
             if [ -f "$log" ]; then
-              grep -E "error:|failed|TEST FAILED|Assertion" "$log" | tail -100 || true
-              grep -E "Executed|TEST SUCCEEDED|Test Suite .*(passed|failed)" "$log" | tail -30 || true
+              grep -E "error:|failed|TEST FAILED|Assertion|error •|Some tests failed" "$log" | tail -100 || true
+              grep -E "Executed|TEST SUCCEEDED|Test Suite .*(passed|failed)|No issues found|All tests passed" "$log" | tail -30 || true
             fi
           done
           while IFS= read -r bundle; do
@@ -370,7 +416,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN || secrets.PRIVATE_REPO_WRITE_TOKEN }}
           DESTINATION_REPOSITORY: ${{ secrets.SOURCE_REPOSITORY }}
-          APP_NAME: ${{ secrets.SOURCE_SCHEME }}
+          APP_NAME: ${{ vars.APP_NAME || secrets.SOURCE_SCHEME }}
           RUN_TESTS: ${{ inputs.run_tests || inputs.run_interaction_tests }}
           RUN_SMOKE_TESTS: ${{ inputs.run_smoke_tests }}
         run: |
