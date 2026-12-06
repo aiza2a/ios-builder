@@ -369,6 +369,7 @@ jobs:
             source/build/*.xcresult
             ${{ runner.temp }}/tests.log
             ${{ runner.temp }}/smoke-tests.log
+          retention-days: 7
           if-no-files-found: ignore
 
       - name: Archive
