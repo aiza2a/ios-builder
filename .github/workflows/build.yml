@@ -1,4 +1,5 @@
 name: Build
+run-name: "${{ inputs.target || 'default' }} · ${{ (inputs.run_tests || inputs.run_interaction_tests || inputs.run_smoke_tests) && inputs.build_artifact && 'Test & Build' || (inputs.build_artifact && 'Build' || 'Test') }}${{ inputs.source_ref && format(' · {0}', inputs.source_ref) || '' }}"
 
 on:
   workflow_dispatch:
