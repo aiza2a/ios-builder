@@ -24,19 +24,11 @@ xcodebuild archive → 打包未签名 IPA
 
 工作流仅支持 `workflow_dispatch`，不会因公开仓库的 Pull Request 自动执行，也不会把私有源码或 IPA 上传到本仓库。
 
-## 为什么不用多个分支区分私有仓库
-
-工作流本身应保持单一主干（`main`），使用 **GitHub Environments** 来隔离不同的私有仓库：
-
-1. **Secrets 天然隔离**：不同私有仓库的 `SOURCE_REPOSITORY`、`SOURCE_PROJECT`、`SOURCE_SCHEME` 和读写 Token 各自保存在独立的 Environment 中，互不干扰。
-2. **避免逻辑分叉**：工具链升级、构建号规则修复只需维护一份工作流，不会出现多个分支步调不一致。
-3. **保护隐私**：不在公开分支名或公开 YAML 中暴露私有仓库名称、内部测试类名或业务术语。
-
 ## 多仓库配置（GitHub Environments）
 
-在公开构建仓库的 **Settings → Environments** 中，为每个需要构建的私有仓库创建一个环境（例如 `default`、`app-2`，建议使用不暴露私有项目细节的名称）。
+在 **Settings → Environments** 中，为每个目标私有仓库创建一个环境（例如 `default`、`app-2`）。
 
-在每个 Environment 的 **Environment secrets** 中配置：
+在对应 Environment 的 **Environment secrets** 中配置：
 
 | Secret | 用途 | 最低权限 |
 |---|---|---|
