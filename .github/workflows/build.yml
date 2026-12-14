@@ -264,9 +264,9 @@ jobs:
           fi
           echo "metadata=verified"
 
-      - name: Cache Xcode test build artifacts
+      - name: Restore Xcode test build cache
         if: ${{ (inputs.run_tests || inputs.run_interaction_tests) && steps.detect.outputs.is_flutter != 'true' }}
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             source/build/DerivedData
@@ -389,6 +389,16 @@ jobs:
             ${{ runner.temp }}/smoke-tests.log
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Save Xcode test build cache
+        if: ${{ always() && !cancelled() && (inputs.run_tests || inputs.run_interaction_tests) && steps.detect.outputs.is_flutter != 'true' && steps.prepare.outcome == 'success' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            source/build/DerivedData
+            source/build/UIRegressionDerivedData
+            source/build/archive-native-tests
+          key: ${{ runner.os }}-xcode-test-${{ inputs.target || 'default' }}-${{ hashFiles('source/project.yml', 'source/**/Package.resolved', 'source/**/CMakeLists.txt') }}-${{ github.run_id }}
 
       - name: Archive
         if: ${{ inputs.build_artifact }}
