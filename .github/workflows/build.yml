@@ -264,6 +264,19 @@ jobs:
           fi
           echo "metadata=verified"
 
+      - name: Cache Xcode test build artifacts
+        if: ${{ (inputs.run_tests || inputs.run_interaction_tests) && steps.detect.outputs.is_flutter != 'true' }}
+        uses: actions/cache@v4
+        with:
+          path: |
+            source/build/DerivedData
+            source/build/UIRegressionDerivedData
+            source/build/archive-native-tests
+          key: ${{ runner.os }}-xcode-test-${{ inputs.target || 'default' }}-${{ hashFiles('source/project.yml', 'source/**/Package.resolved', 'source/**/CMakeLists.txt') }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-xcode-test-${{ inputs.target || 'default' }}-${{ hashFiles('source/project.yml', 'source/**/Package.resolved', 'source/**/CMakeLists.txt') }}-
+            ${{ runner.os }}-xcode-test-${{ inputs.target || 'default' }}-
+
       - name: Run tests
         if: ${{ inputs.run_tests || inputs.run_interaction_tests }}
         working-directory: source
@@ -279,12 +292,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$CI_ARTIFACTS_DIR"
+          run_logged() {
+            python3 "$GITHUB_WORKSPACE/builder/tools/run_logged.py" --log "$RUNNER_TEMP/tests.log" "$@"
+          }
           if [ -n "${CI_TEST_COMMAND:-}" ]; then
-            bash -c "$CI_TEST_COMMAND" > "$RUNNER_TEMP/tests.log" 2>&1
+            run_logged --shell -- "$CI_TEST_COMMAND"
           elif [ -f ci/test.sh ]; then
-            bash ci/test.sh > "$RUNNER_TEMP/tests.log" 2>&1
+            run_logged -- bash ci/test.sh
           elif [ -f pubspec.yaml ]; then
-            {
+            run_logged -- bash -c '
+              set -euo pipefail
               flutter analyze
               if [ -d test ]; then
                 if [ -n "${TEST_FILTER:-}" ]; then
@@ -293,7 +310,7 @@ jobs:
                   flutter test
                 fi
               fi
-            } > "$RUNNER_TEMP/tests.log" 2>&1
+            '
           else
             xcrun simctl list devices available -j > "$RUNNER_TEMP/simulators.json"
             sim_udid="$(python3 - "$RUNNER_TEMP/simulators.json" <<'PY'
@@ -324,7 +341,7 @@ jobs:
             if [ -n "${TEST_FILTER:-}" ]; then
               args+=("-only-testing:$TEST_FILTER")
             fi
-            xcodebuild "${args[@]}" > "$RUNNER_TEMP/tests.log" 2>&1
+            run_logged -- xcodebuild "${args[@]}"
           fi
 
       - name: Run smoke tests
@@ -351,13 +368,14 @@ jobs:
         run: |
           for log in "$RUNNER_TEMP/tests.log" "$RUNNER_TEMP/smoke-tests.log"; do
             if [ -f "$log" ]; then
-              grep -E "error:|failed|TEST FAILED|Assertion|error •|Some tests failed" "$log" | tail -100 || true
+              grep -E "Test Case '.*' failed|Test Suite '.*' failed|error: -\[|Fatal error:|regression failure:|TEST FAILED|Assertion|error •|Some tests failed" "$log" | tail -100 || true
               grep -E "Executed|TEST SUCCEEDED|Test Suite .*(passed|failed)|No issues found|All tests passed" "$log" | tail -30 || true
             fi
           done
           while IFS= read -r bundle; do
             xcrun xcresulttool get test-results summary --path "$bundle" || true
           done < <(find source/build -maxdepth 3 -type d -name '*.xcresult' 2>/dev/null)
+          rm -rf source/build/DerivedData/Logs/Test source/build/UIRegressionDerivedData/Logs/Test 2>/dev/null || true
 
       - name: Upload test results
         if: ${{ always() && (inputs.run_tests || inputs.run_interaction_tests || inputs.run_smoke_tests) }}
