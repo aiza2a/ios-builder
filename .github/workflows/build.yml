@@ -264,6 +264,15 @@ jobs:
           fi
           echo "metadata=verified"
 
+      - name: Compute Xcode test cache key
+        id: test_cache
+        if: ${{ (inputs.run_tests || inputs.run_interaction_tests) && steps.detect.outputs.is_flutter != 'true' }}
+        env:
+          CACHE_KEY_PREFIX: ${{ runner.os }}-xcode-test-${{ inputs.target || 'default' }}-${{ hashFiles('source/project.yml', 'source/**/Package.resolved', 'source/**/CMakeLists.txt', '!source/build/**', '!source/**/.build/**') }}
+        run: |
+          echo "prefix=$CACHE_KEY_PREFIX" >> "$GITHUB_OUTPUT"
+          echo "key=$CACHE_KEY_PREFIX-${{ github.run_id }}" >> "$GITHUB_OUTPUT"
+
       - name: Restore Xcode test build cache
         if: ${{ (inputs.run_tests || inputs.run_interaction_tests) && steps.detect.outputs.is_flutter != 'true' }}
         uses: actions/cache/restore@v4
@@ -272,9 +281,9 @@ jobs:
             source/build/DerivedData
             source/build/UIRegressionDerivedData
             source/build/archive-native-tests
-          key: ${{ runner.os }}-xcode-test-${{ inputs.target || 'default' }}-${{ hashFiles('source/project.yml', 'source/**/Package.resolved', 'source/**/CMakeLists.txt') }}-${{ github.run_id }}
+          key: ${{ steps.test_cache.outputs.key }}
           restore-keys: |
-            ${{ runner.os }}-xcode-test-${{ inputs.target || 'default' }}-${{ hashFiles('source/project.yml', 'source/**/Package.resolved', 'source/**/CMakeLists.txt') }}-
+            ${{ steps.test_cache.outputs.prefix }}-
             ${{ runner.os }}-xcode-test-${{ inputs.target || 'default' }}-
 
       - name: Run tests
@@ -391,14 +400,14 @@ jobs:
           if-no-files-found: ignore
 
       - name: Save Xcode test build cache
-        if: ${{ always() && !cancelled() && (inputs.run_tests || inputs.run_interaction_tests) && steps.detect.outputs.is_flutter != 'true' && steps.prepare.outcome == 'success' }}
+        if: ${{ always() && !cancelled() && (inputs.run_tests || inputs.run_interaction_tests) && steps.detect.outputs.is_flutter != 'true' && steps.prepare.outcome == 'success' && steps.test_cache.outputs.key != '' }}
         uses: actions/cache/save@v4
         with:
           path: |
             source/build/DerivedData
             source/build/UIRegressionDerivedData
             source/build/archive-native-tests
-          key: ${{ runner.os }}-xcode-test-${{ inputs.target || 'default' }}-${{ hashFiles('source/project.yml', 'source/**/Package.resolved', 'source/**/CMakeLists.txt') }}-${{ github.run_id }}
+          key: ${{ steps.test_cache.outputs.key }}
 
       - name: Archive
         if: ${{ inputs.build_artifact }}
